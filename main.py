@@ -1,4 +1,5 @@
 import asyncio
+import html
 import os
 from datetime import datetime, timezone
 
@@ -9,11 +10,16 @@ from aiogram.types import Message, ChatMemberUpdated
 
 TOKEN = os.getenv("BOT_TOKEN")
 DB_PATH = os.getenv("DB_PATH", "sherlock.sqlite3")
+ADMIN_IDS = {int(x.strip()) for x in os.getenv("ADMIN_IDS", "").split(",") if x.strip().isdigit()}
 dp = Dispatcher()
 
 
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def safe(value):
+    return html.escape(str(value or ""))
 
 
 async def init_db():
@@ -81,7 +87,7 @@ async def start(message: Message):
         "🔎 Sherlock History Bot\n\n"
         "Я показываю только сведения, которые сам наблюдал в чатах, где установлен.\n"
         "Я не могу узнать дату создания аккаунта, все группы человека или историю до установки бота.\n\n"
-        "Команды:\n/me — мои наблюдения\n/user ID — наблюдения о пользователе\n"
+        "Команды:\n/me — мои наблюдения\n/user ID — поиск (только администраторы бота)\n"
         "/privacy — что сохраняется"
     )
 
@@ -108,29 +114,37 @@ async def render_profile(user_id: int):
         )
         history = await cur.fetchall()
         cur = await db.execute(
-            "SELECT chat_title,event,observed_at FROM memberships WHERE user_id=? ORDER BY id DESC LIMIT 20",
+            "SELECT chat_id,chat_title,event,observed_at FROM memberships WHERE user_id=? ORDER BY id DESC LIMIT 20",
             (user_id,),
         )
         memberships = await cur.fetchall()
 
-    username = "@" + p["username"] if p["username"] else "не указан"
+    username = "@" + safe(p["username"]) if p["username"] else "не указан"
+    display_name = (safe(p["first_name"]) + " " + safe(p["last_name"])).strip() or "не указано"
     lines = [
         "🔎 <b>Наблюдаемый профиль</b>",
         f"ID: <code>{user_id}</code>",
-        f"Имя: {p['first_name'] or ''} {p['last_name'] or ''}".strip(),
+        f"Имя: {display_name}",
         f"Username: {username}",
-        f"Первое наблюдение: {p['first_seen']}",
-        f"Последнее наблюдение: {p['last_seen']}",
+        f"Первое наблюдение: {safe(p['first_seen'])}",
+        f"Последнее наблюдение: {safe(p['last_seen'])}",
         "",
         "<b>История изменений (до 10 записей):</b>",
     ]
     if history:
-        lines += [f"• {h['observed_at']}: @{h['username'] or '—'} / {h['first_name'] or ''} {h['last_name'] or ''}" for h in history]
+        lines += [
+            f"• {safe(h['observed_at'])}: @{safe(h['username']) if h['username'] else '—'} / "
+            f"{safe(h['first_name'])} {safe(h['last_name'])}"
+            for h in history
+        ]
     else:
         lines.append("Пока нет записей.")
     lines += ["", "<b>События в известных чатах:</b>"]
     if memberships:
-        lines += [f"• {m['event']} — {m['chat_title'] or m['chat_id']} ({m['observed_at']})" for m in memberships]
+        lines += [
+            f"• {safe(m['event'])} — {safe(m['chat_title']) or str(m['chat_id'])} ({safe(m['observed_at'])})"
+            for m in memberships
+        ]
     else:
         lines.append("Пока нет записей о вступлении/выходе.")
     lines += ["", "<i>Это история наблюдений бота, а не полная история аккаунта Telegram.</i>"]
@@ -146,6 +160,9 @@ async def me(message: Message):
 
 @dp.message(Command("user"))
 async def user_lookup(message: Message):
+    if message.from_user.id not in ADMIN_IDS:
+        await message.answer("Эта команда доступна только администраторам бота.")
+        return
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) != 2 or not parts[1].isdigit():
         await message.answer("Использование: /user 123456789")
@@ -161,13 +178,14 @@ async def track_messages(message: Message):
 
 
 @dp.chat_member()
-async def track_membership(event: ChatMemberUpdated, bot: Bot):
+async def track_membership(event: ChatMemberUpdated):
     user = event.new_chat_member.user
     await observe(user, event.chat.id)
     old_status = event.old_chat_member.status
     new_status = event.new_chat_member.status
-    was_member = old_status in ("member", "administrator", "creator", "restricted")
-    is_member = new_status in ("member", "administrator", "creator", "restricted")
+    member_statuses = {"member", "administrator", "creator", "restricted"}
+    was_member = old_status in member_statuses
+    is_member = new_status in member_statuses
     if was_member != is_member:
         label = "join" if is_member else "leave"
         async with aiosqlite.connect(DB_PATH) as db:
