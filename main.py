@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import aiosqlite
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
-from aiogram.types import Message, ChatMemberUpdated, Update
+from aiogram.types import Message, ChatMemberUpdated, Update, ReplyKeyboardMarkup, KeyboardButton, ReplyKeyboardRemove
 
 TOKEN = os.getenv("BOT_TOKEN")
 DB_PATH = os.getenv("DB_PATH", "sherlock.sqlite3")
@@ -34,7 +34,8 @@ async def init_db():
             first_name TEXT,
             last_name TEXT,
             first_seen TEXT NOT NULL,
-            last_seen TEXT NOT NULL
+            last_seen TEXT NOT NULL,
+            phone TEXT
         );
         CREATE TABLE IF NOT EXISTS profile_history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,6 +55,10 @@ async def init_db():
             observed_at TEXT NOT NULL
         );
         """)
+        cur = await db.execute("PRAGMA table_info(profiles)")
+        columns = {row[1] for row in await cur.fetchall()}
+        if "phone" not in columns:
+            await db.execute("ALTER TABLE profiles ADD COLUMN phone TEXT")
         await db.commit()
 
 
@@ -90,8 +95,8 @@ async def start(message: Message):
         "🔎 Sherlock History Bot\n\n"
         "Я показываю только сведения, которые сам наблюдал в чатах, где установлен.\n"
         "Я не могу узнать дату создания аккаунта, все группы человека или историю до установки бота.\n\n"
-        "Команды:\n/me — мои наблюдения\n/user ID — поиск (только администраторы бота)\n"
-        "/privacy — что сохраняется"
+        "Команды:\n/me — мои наблюдения\n/user ID или @username — поиск среди известных боту (только администратор)\n"
+        "/sharephone — добровольно отправить свой номер боту\n/privacy — что сохраняется"
     )
 
 
@@ -99,8 +104,8 @@ async def start(message: Message):
 async def privacy(message: Message):
     await message.answer(
         "Сохраняются Telegram ID, username, имя и фамилия, время первого наблюдения, "
-        "изменения профиля, а также события вступления/выхода, которые Telegram передал боту. "
-        "Данные относятся только к чатам, где установлен бот. Не добавляйте бота без уведомления участников."
+        "изменения профиля, события вступления/выхода в чатах, где установлен бот, и номер телефона только если владелец сам отправил свой контакт. "
+        "Бот не может получить номер по username или ID. Данные относятся только к наблюдениям бота."
     )
 
 
@@ -129,6 +134,7 @@ async def render_profile(user_id: int):
         f"ID: <code>{user_id}</code>",
         f"Имя: {display_name}",
         f"Username: {username}",
+        f"Телефон: {safe(p['phone']) if p['phone'] else 'не предоставлен владельцем'}",
         f"Первое наблюдение: {safe(p['first_seen'])}",
         f"Последнее наблюдение: {safe(p['last_seen'])}",
         "",
@@ -167,11 +173,48 @@ async def user_lookup(message: Message):
         await message.answer("Эта команда доступна только администраторам бота.")
         return
     parts = (message.text or "").split(maxsplit=1)
-    if len(parts) != 2 or not parts[1].isdigit():
-        await message.answer("Использование: /user 123456789")
+    if len(parts) != 2:
+        await message.answer("Использование: /user 123456789 или /user @username")
         return
-    report = await render_profile(int(parts[1]))
+    query = parts[1].strip().lstrip("@")
+    async with aiosqlite.connect(DB_PATH) as db:
+        if query.isdigit():
+            user_id = int(query)
+        else:
+            cur = await db.execute(
+                "SELECT user_id FROM profiles WHERE lower(username)=lower(?) ORDER BY last_seen DESC LIMIT 1",
+                (query,),
+            )
+            row = await cur.fetchone()
+            user_id = row[0] if row else None
+    if user_id is None:
+        await message.answer("Такого пользователя пока нет среди наблюдений бота. Username сам по себе не даёт доступ к его профилю.")
+        return
+    report = await render_profile(user_id)
     await message.answer(report or "Пользователь пока не встречался в наблюдениях этого бота.", parse_mode="HTML")
+
+
+@dp.message(Command("sharephone"))
+async def share_phone_prompt(message: Message):
+    keyboard = ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text="📱 Поделиться своим номером", request_contact=True)]],
+        resize_keyboard=True,
+        one_time_keyboard=True,
+    )
+    await message.answer("Нажми кнопку ниже, если хочешь добровольно отправить боту свой номер телефона.", reply_markup=keyboard)
+
+
+@dp.message(F.contact)
+async def save_shared_contact(message: Message):
+    contact = message.contact
+    if not message.from_user or contact.user_id != message.from_user.id:
+        await message.answer("Сохраняю только собственный номер, отправленный владельцем аккаунта.", reply_markup=ReplyKeyboardRemove())
+        return
+    await observe(message.from_user, message.chat.id)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("UPDATE profiles SET phone=? WHERE user_id=?", (contact.phone_number, message.from_user.id))
+        await db.commit()
+    await message.answer("Спасибо! Твой номер сохранён в профиле.", reply_markup=ReplyKeyboardRemove())
 
 
 @dp.message(F.from_user)
