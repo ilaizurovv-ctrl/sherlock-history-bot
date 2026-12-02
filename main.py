@@ -1,12 +1,15 @@
 import asyncio
+import hashlib
 import html
 import os
+
+from aiohttp import web
 from datetime import datetime, timezone
 
 import aiosqlite
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
-from aiogram.types import Message, ChatMemberUpdated
+from aiogram.types import Message, ChatMemberUpdated, Update
 
 TOKEN = os.getenv("BOT_TOKEN")
 DB_PATH = os.getenv("DB_PATH", "sherlock.sqlite3")
@@ -199,9 +202,44 @@ async def track_membership(event: ChatMemberUpdated):
 async def main():
     if not TOKEN:
         raise RuntimeError("Set BOT_TOKEN environment variable. Do not put the token in source code.")
+    host = os.getenv("RENDER_EXTERNAL_HOSTNAME")
+    if not host:
+        raise RuntimeError("RENDER_EXTERNAL_HOSTNAME is missing; deploy this app as a Render Web Service.")
+
     await init_db()
     bot = Bot(TOKEN)
-    await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+    webhook_secret = hashlib.sha256(TOKEN.encode()).hexdigest()
+
+    async def health(_request):
+        return web.Response(text="Sherlock History Bot is running")
+
+    async def telegram_webhook(request):
+        if request.headers.get("X-Telegram-Bot-Api-Secret-Token") != webhook_secret:
+            raise web.HTTPUnauthorized()
+        payload = await request.json()
+        update = Update.model_validate(payload, context={"bot": bot})
+        await dp.feed_update(bot, update)
+        return web.Response(text="ok")
+
+    await bot.set_webhook(
+        url=f"https://{host}/webhook",
+        secret_token=webhook_secret,
+        allowed_updates=dp.resolve_used_update_types(),
+    )
+
+    app = web.Application()
+    app.router.add_get("/health", health)
+    app.router.add_post("/webhook", telegram_webhook)
+
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", int(os.getenv("PORT", "10000")))
+    await site.start()
+    try:
+        await asyncio.Event().wait()
+    finally:
+        await runner.cleanup()
+        await bot.session.close()
 
 
 if __name__ == "__main__":
