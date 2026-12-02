@@ -1,0 +1,190 @@
+import asyncio
+import os
+from datetime import datetime, timezone
+
+import aiosqlite
+from aiogram import Bot, Dispatcher, F
+from aiogram.filters import Command, CommandStart
+from aiogram.types import Message, ChatMemberUpdated
+
+TOKEN = os.getenv("BOT_TOKEN")
+DB_PATH = os.getenv("DB_PATH", "sherlock.sqlite3")
+dp = Dispatcher()
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+async def init_db():
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.executescript("""
+        CREATE TABLE IF NOT EXISTS profiles (
+            user_id INTEGER PRIMARY KEY,
+            username TEXT,
+            first_name TEXT,
+            last_name TEXT,
+            first_seen TEXT NOT NULL,
+            last_seen TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS profile_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            username TEXT,
+            first_name TEXT,
+            last_name TEXT,
+            observed_at TEXT NOT NULL,
+            chat_id INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS memberships (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            chat_id INTEGER NOT NULL,
+            chat_title TEXT,
+            event TEXT NOT NULL,
+            observed_at TEXT NOT NULL
+        );
+        """)
+        await db.commit()
+
+
+async def observe(user, chat_id=None):
+    stamp = now()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT username, first_name, last_name FROM profiles WHERE user_id=?", (user.id,))
+        old = await cur.fetchone()
+        current = (user.username, user.first_name, user.last_name)
+        if old is None:
+            await db.execute(
+                "INSERT INTO profiles(user_id,username,first_name,last_name,first_seen,last_seen) VALUES(?,?,?,?,?,?)",
+                (user.id, *current, stamp, stamp),
+            )
+            changed = True
+        else:
+            changed = old != current
+            await db.execute(
+                "UPDATE profiles SET username=?,first_name=?,last_name=?,last_seen=? WHERE user_id=?",
+                (*current, stamp, user.id),
+            )
+        if changed:
+            await db.execute(
+                "INSERT INTO profile_history(user_id,username,first_name,last_name,observed_at,chat_id) VALUES(?,?,?,?,?,?)",
+                (user.id, *current, stamp, chat_id),
+            )
+        await db.commit()
+
+
+@dp.message(CommandStart())
+async def start(message: Message):
+    await observe(message.from_user, message.chat.id)
+    await message.answer(
+        "🔎 Sherlock History Bot\n\n"
+        "Я показываю только сведения, которые сам наблюдал в чатах, где установлен.\n"
+        "Я не могу узнать дату создания аккаунта, все группы человека или историю до установки бота.\n\n"
+        "Команды:\n/me — мои наблюдения\n/user ID — наблюдения о пользователе\n"
+        "/privacy — что сохраняется"
+    )
+
+
+@dp.message(Command("privacy"))
+async def privacy(message: Message):
+    await message.answer(
+        "Сохраняются Telegram ID, username, имя и фамилия, время первого наблюдения, "
+        "изменения профиля, а также события вступления/выхода, которые Telegram передал боту. "
+        "Данные относятся только к чатам, где установлен бот. Не добавляйте бота без уведомления участников."
+    )
+
+
+async def render_profile(user_id: int):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute("SELECT * FROM profiles WHERE user_id=?", (user_id,))
+        p = await cur.fetchone()
+        if not p:
+            return None
+        cur = await db.execute(
+            "SELECT username,first_name,last_name,observed_at FROM profile_history WHERE user_id=? ORDER BY id DESC LIMIT 10",
+            (user_id,),
+        )
+        history = await cur.fetchall()
+        cur = await db.execute(
+            "SELECT chat_title,event,observed_at FROM memberships WHERE user_id=? ORDER BY id DESC LIMIT 20",
+            (user_id,),
+        )
+        memberships = await cur.fetchall()
+
+    username = "@" + p["username"] if p["username"] else "не указан"
+    lines = [
+        "🔎 <b>Наблюдаемый профиль</b>",
+        f"ID: <code>{user_id}</code>",
+        f"Имя: {p['first_name'] or ''} {p['last_name'] or ''}".strip(),
+        f"Username: {username}",
+        f"Первое наблюдение: {p['first_seen']}",
+        f"Последнее наблюдение: {p['last_seen']}",
+        "",
+        "<b>История изменений (до 10 записей):</b>",
+    ]
+    if history:
+        lines += [f"• {h['observed_at']}: @{h['username'] or '—'} / {h['first_name'] or ''} {h['last_name'] or ''}" for h in history]
+    else:
+        lines.append("Пока нет записей.")
+    lines += ["", "<b>События в известных чатах:</b>"]
+    if memberships:
+        lines += [f"• {m['event']} — {m['chat_title'] or m['chat_id']} ({m['observed_at']})" for m in memberships]
+    else:
+        lines.append("Пока нет записей о вступлении/выходе.")
+    lines += ["", "<i>Это история наблюдений бота, а не полная история аккаунта Telegram.</i>"]
+    return "\n".join(lines)
+
+
+@dp.message(Command("me"))
+async def me(message: Message):
+    await observe(message.from_user, message.chat.id)
+    report = await render_profile(message.from_user.id)
+    await message.answer(report, parse_mode="HTML")
+
+
+@dp.message(Command("user"))
+async def user_lookup(message: Message):
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) != 2 or not parts[1].isdigit():
+        await message.answer("Использование: /user 123456789")
+        return
+    report = await render_profile(int(parts[1]))
+    await message.answer(report or "Пользователь пока не встречался в наблюдениях этого бота.", parse_mode="HTML")
+
+
+@dp.message(F.from_user)
+async def track_messages(message: Message):
+    if message.from_user and not message.from_user.is_bot:
+        await observe(message.from_user, message.chat.id)
+
+
+@dp.chat_member()
+async def track_membership(event: ChatMemberUpdated, bot: Bot):
+    user = event.new_chat_member.user
+    await observe(user, event.chat.id)
+    old_status = event.old_chat_member.status
+    new_status = event.new_chat_member.status
+    was_member = old_status in ("member", "administrator", "creator", "restricted")
+    is_member = new_status in ("member", "administrator", "creator", "restricted")
+    if was_member != is_member:
+        label = "join" if is_member else "leave"
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute(
+                "INSERT INTO memberships(user_id,chat_id,chat_title,event,observed_at) VALUES(?,?,?,?,?)",
+                (user.id, event.chat.id, event.chat.title, label, now()),
+            )
+            await db.commit()
+
+
+async def main():
+    if not TOKEN:
+        raise RuntimeError("Set BOT_TOKEN environment variable. Do not put the token in source code.")
+    await init_db()
+    bot = Bot(TOKEN)
+    await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
