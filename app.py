@@ -17,9 +17,17 @@ BASE = """
 :root{color-scheme:dark;--bg:#090909;--panel:#151515;--gold:#e8c978;--muted:#a5a5a5}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(rgba(5,8,24,.58),rgba(5,8,24,.78)),url("/static/korgram-bg.jpg") center top / cover fixed no-repeat;color:#f5f2ea;font:16px Inter,system-ui,sans-serif;min-height:100vh}
 .wrap{max-width:720px;margin:auto;padding:22px 14px 60px}.brand{text-align:center;color:var(--gold);font:800 34px Georgia,serif;letter-spacing:5px}.sub{text-align:center;color:var(--muted);font-size:12px;letter-spacing:3px;margin:6px 0 34px}
-h1{font-size:25px;margin:0 0 8px} .muted{color:var(--muted)}.list{display:grid;gap:8px;margin-top:18px}
-.person{display:flex;align-items:center;gap:10px;background:linear-gradient(110deg,#1b1a18,#121212);border:1px solid #393126;border-radius:14px;padding:9px 12px}
-.avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;background:#292929;border:2px solid #9a7a3d}.details{flex:1;min-width:0}.name{font-weight:750;font-size:15px}.username{font-size:12px;color:#aaa;margin-top:3px}.place{font-size:12px;color:var(--gold);margin-top:4px}.person.first-place{border:1px solid #d6ad4f;background:linear-gradient(110deg,#302615,#17130d);box-shadow:0 0 24px #d6ad4f22}.first-place .name{font-size:17px;color:#f5d98b}.first-place .balance{font-size:17px}.balance{font-weight:800;color:var(--gold);white-space:nowrap;font-size:15px}
+h1{font-size:25px;margin:0 0 8px} .muted{color:var(--muted)}.list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
+.person{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;min-height:220px;padding:22px 16px 18px;background:radial-gradient(ellipse at 50% -20%,#574326 0%,transparent 65%),linear-gradient(145deg,#211e19,#101114 72%);border:1px solid #51432c;border-radius:20px;box-shadow:0 12px 30px #0007;transition:transform .2s,border-color .2s}
+.person:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(135deg,#ffffff0b,transparent 45%);pointer-events:none}
+.person:nth-child(3n){background:radial-gradient(ellipse at 50% -20%,#243d48 0%,transparent 65%),linear-gradient(145deg,#1a2227,#101114 72%);border-color:#38515b}
+.avatar{width:76px;height:76px;border-radius:50%;object-fit:cover;background:#292929;border:3px solid #b18b49;box-shadow:0 0 0 5px #b18b4920,0 8px 18px #0008}
+.details{width:100%;min-width:0}.name{font-weight:800;font-size:17px;line-height:1.25;overflow-wrap:anywhere}.username{font-size:13px;color:#b8b4aa;margin-top:5px}.place{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.7px;color:#f1d58f;margin-top:9px;padding:5px 11px;border:1px solid #8e713e;border-radius:99px;background:#d6ad4f14}
+.balance{font-weight:900;color:#f3d58c;white-space:nowrap;font-size:18px;text-shadow:0 2px 12px #d6ad4f35}
+.person.first-place{grid-column:1/-1;min-height:250px;padding:25px;background:radial-gradient(ellipse at 50% -10%,#87652d 0%,transparent 68%),linear-gradient(145deg,#342817,#17130d 75%);border:1px solid #e1bb62;box-shadow:0 0 0 1px #e1bb6222,0 16px 40px #0009,0 0 28px #d6ad4f20}
+.first-place .avatar{width:92px;height:92px;border-color:#f0d58d;box-shadow:0 0 0 6px #f0d58d22,0 10px 24px #0009}
+.first-place .name{font-size:21px;color:#ffe4a3}.first-place .balance{font-size:22px}
+@media(max-width:520px){.list{grid-template-columns:1fr;gap:12px}.person,.person.first-place{grid-column:auto;min-height:205px}.person.first-place{min-height:235px}}
 .card{background:#151515;border:1px solid #393126;border-radius:18px;padding:20px;margin:18px 0}
 input{width:100%;padding:12px;border:1px solid #51452d;background:#0e0e0e;color:#fff;border-radius:10px;margin:6px 0 14px}label{font-size:13px;color:#c9b989}
 button,.btn{display:inline-block;background:linear-gradient(120deg,#f1d88f,#a47d35);color:#16120a;border:0;border-radius:10px;padding:11px 16px;font-weight:800;text-decoration:none;cursor:pointer}
@@ -38,8 +46,8 @@ footer{text-align:center;color:#777;font-size:11px;margin-top:35px;letter-spacin
 PUBLIC = """
 <h1>Таблица лидеров</h1><div class="muted">Участники сообщества · рейтинг по местам</div>
 <div class="list">{% for p in people %}
-<div class="person {% if p.place == 1 %}first-place{% endif %}"><img class="avatar" src="{{p.avatar or 'https://placehold.co/120x120/24211b/e8c978?text=K'}}" onerror="this.src='https://placehold.co/120x120/24211b/e8c978?text=K'">
-<div class="details"><div class="name">{{p.name}}</div>{% if p.username %}<div class="username">{{p.username}}</div>{% endif %}<div class="place">🏆 {{p.place}} место</div></div>
+<div class="person rank-card {% if p.place == 1 %}first-place{% endif %}"><div class="place">№ {{p.place}} · {% if p.place == 1 %}👑 ЛИДЕР{% elif p.place == 2 %}🥈 ТОП-2{% elif p.place == 3 %}🥉 ТОП-3{% else %}МЕСТО В РЕЙТИНГЕ{% endif %}</div><img class="avatar" src="{{p.avatar or 'https://placehold.co/120x120/24211b/e8c978?text=K'}}" onerror="this.src='https://placehold.co/120x120/24211b/e8c978?text=K'">
+<div class="details"><div class="name">{{p.name}}</div>{% if p.username %}<div class="username">{{p.username}}</div>{% endif %}</div>
 <div class="balance">{{'{:,.0f}'.format(p.balance).replace(',', '.')}} ✨</div></div>
 {% else %}<div class="card muted">Пока участников нет. Скоро здесь появится рейтинг.</div>{% endfor %}</div>
 """
