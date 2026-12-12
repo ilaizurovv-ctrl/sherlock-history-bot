@@ -26,7 +26,13 @@ button,.btn{display:inline-block;background:linear-gradient(120deg,#f1d88f,#a47d
 .actions{display:flex;gap:8px;flex-wrap:wrap}.danger{background:#5b2525;color:#fff}.flash{color:#f3d98d;margin:12px 0}
 a{color:var(--gold)}.adminrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 footer{text-align:center;color:#777;font-size:11px;margin-top:35px;letter-spacing:2px}
-</style></head><body><main class="wrap"><div class="brand">FORBES</div><div class="sub">KORGRAM • PRIVATE LEADERBOARD</div>
+@keyframes majorSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.major-float{position:fixed;left:18px;bottom:18px;width:58px;height:58px;z-index:50;border-radius:18px;overflow:hidden;box-shadow:0 6px 24px #0009,0 0 18px #1685ff55;border:1px solid #6ab4ff66;animation:majorSpin 28s linear infinite;transform-origin:center}
+.major-float img{display:block;width:100%;height:100%;object-fit:cover}
+.major-float:hover{animation-play-state:paused}
+@media(max-width:480px){.major-float{width:48px;height:48px;left:12px;bottom:12px;border-radius:15px}}
+@media(prefers-reduced-motion:reduce){.major-float{animation:none}}
+</style></head><body><a class="major-float" href="https://major.tg/" target="_blank" rel="noopener noreferrer" title="Major — сторонний значок верификации" aria-label="Major"><img src="https://pbs.twimg.com/profile_images/1953126369237282816/-iRoTTw3.jpg" alt="Major"></a><main class="wrap"><div class="brand">FORBES</div><div class="sub">KORGRAM • PRIVATE LEADERBOARD</div>
 {% with messages = get_flashed_messages() %}{% for m in messages %}<div class="flash">{{m}}</div>{% endfor %}{% endwith %}
 {{ content|safe }}<footer>FORBES KORGRAM · ✨</footer></main></body></html>
 """
