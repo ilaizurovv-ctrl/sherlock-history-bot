@@ -32,7 +32,7 @@ footer{text-align:center;color:#777;font-size:11px;margin-top:35px;letter-spacin
 .major-float:hover{animation-play-state:paused}
 @media(max-width:480px){.major-float{width:48px;height:48px;left:12px;bottom:12px;border-radius:15px}}
 @media(prefers-reduced-motion:reduce){.major-float{animation:none}}
-</style></head><body><a class="major-float" href="https://major.tg/" target="_blank" rel="noopener noreferrer" title="Major — сторонний значок верификации" aria-label="Major"><img src="https://pbs.twimg.com/profile_images/1953126369237282816/-iRoTTw3.jpg" alt="Major"></a><main class="wrap"><div class="brand">FORBES</div><div class="sub">KORGRAM • PRIVATE LEADERBOARD</div>
+</style></head><body><a class="major-float" href="https://major.tg/" target="_blank" rel="noopener noreferrer" title="Major — сторонний значок верификации" aria-label="Major"><img src="/static/major.svg" alt="Major"></a><main class="wrap"><div class="brand">FORBES</div><div class="sub">KORGRAM • PRIVATE LEADERBOARD</div>
 {% with messages = get_flashed_messages() %}{% for m in messages %}<div class="flash">{{m}}</div>{% endfor %}{% endwith %}
 {{ content|safe }}<footer>FORBES KORGRAM · ✨</footer></main></body></html>
 """
