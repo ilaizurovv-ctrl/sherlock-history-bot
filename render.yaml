@@ -18,6 +18,6 @@ services:
           name: forbes-korgram-db
           property: connectionString
       - key: ADMIN_PASSWORD
-        sync: false
+        generateValue: true
       - key: SESSION_SECRET
         generateValue: true
