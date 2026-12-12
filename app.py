@@ -19,7 +19,7 @@ BASE = """
 .wrap{max-width:900px;margin:auto;padding:28px 18px 60px}.brand{text-align:center;color:var(--gold);font:800 34px Georgia,serif;letter-spacing:5px}.sub{text-align:center;color:var(--muted);font-size:12px;letter-spacing:3px;margin:6px 0 34px}
 h1{font-size:25px;margin:0 0 8px} .muted{color:var(--muted)}.list{display:grid;gap:12px;margin-top:22px}
 .person{display:flex;align-items:center;gap:14px;background:linear-gradient(110deg,#1b1a18,#121212);border:1px solid #393126;border-radius:18px;padding:14px}
-.avatar{width:58px;height:58px;border-radius:50%;object-fit:cover;background:#292929;border:2px solid #9a7a3d}.details{flex:1;min-width:0}.name{font-weight:750;font-size:17px}.place{font-size:12px;color:var(--gold);margin-top:4px}.balance{font-weight:800;color:var(--gold);white-space:nowrap;font-size:18px}
+.avatar{width:58px;height:58px;border-radius:50%;object-fit:cover;background:#292929;border:2px solid #9a7a3d}.details{flex:1;min-width:0}.name{font-weight:750;font-size:17px}.username{font-size:12px;color:#aaa;margin-top:3px}.place{font-size:12px;color:var(--gold);margin-top:4px}.person.first-place{border:1px solid #d6ad4f;background:linear-gradient(110deg,#302615,#17130d);box-shadow:0 0 24px #d6ad4f22}.first-place .name{font-size:21px;color:#f5d98b}.first-place .balance{font-size:20px}.balance{font-weight:800;color:var(--gold);white-space:nowrap;font-size:18px}
 .card{background:#151515;border:1px solid #393126;border-radius:18px;padding:20px;margin:18px 0}
 input{width:100%;padding:12px;border:1px solid #51452d;background:#0e0e0e;color:#fff;border-radius:10px;margin:6px 0 14px}label{font-size:13px;color:#c9b989}
 button,.btn{display:inline-block;background:linear-gradient(120deg,#f1d88f,#a47d35);color:#16120a;border:0;border-radius:10px;padding:11px 16px;font-weight:800;text-decoration:none;cursor:pointer}
@@ -38,9 +38,9 @@ footer{text-align:center;color:#777;font-size:11px;margin-top:35px;letter-spacin
 PUBLIC = """
 <h1>Таблица лидеров</h1><div class="muted">Участники сообщества · рейтинг по местам</div>
 <div class="list">{% for p in people %}
-<div class="person"><img class="avatar" src="{{p.avatar or 'https://placehold.co/120x120/24211b/e8c978?text=K'}}" onerror="this.src='https://placehold.co/120x120/24211b/e8c978?text=K'">
-<div class="details"><div class="name">{{p.name}}</div><div class="place">🏆 {{p.place}} место</div></div>
-<div class="balance">{{'{:,.0f}'.format(p.balance).replace(',', ' ')}} ✨</div></div>
+<div class="person {% if p.place == 1 %}first-place{% endif %}"><img class="avatar" src="{{p.avatar or 'https://placehold.co/120x120/24211b/e8c978?text=K'}}" onerror="this.src='https://placehold.co/120x120/24211b/e8c978?text=K'">
+<div class="details"><div class="name">{{p.name}}</div>{% if p.username %}<div class="username">{{p.username}}</div>{% endif %}<div class="place">🏆 {{p.place}} место</div></div>
+<div class="balance">{{'{:,.0f}'.format(p.balance).replace(',', '.')}} ✨</div></div>
 {% else %}<div class="card muted">Пока участников нет. Скоро здесь появится рейтинг.</div>{% endfor %}</div>
 """
 
@@ -54,7 +54,7 @@ ADMIN = """
 <div class="card"><h2>{{'Изменить участника' if edit else 'Добавить участника'}}</h2>
 <form method="post" action="{{url_for('save_person')}}"><input type="hidden" name="id" value="{{edit.id if edit else ''}}">
 <label>Имя</label><input name="name" maxlength="80" required value="{{edit.name if edit else ''}}">
-<label>Ссылка на аватарку (URL)</label><input name="avatar" type="url" placeholder="https://..." value="{{edit.avatar if edit else ''}}">
+<label>Никнейм (например, @govno)</label><input name="username" maxlength="40" placeholder="@username" value="{{edit.username if edit and edit.username else ''}}">\n<label>Ссылка на аватарку (URL)</label><input name="avatar" type="url" placeholder="https://..." value="{{edit.avatar if edit else ''}}">
 <label>Баланс ✨</label><input name="balance" type="number" min="0" step="1" required value="{{edit.balance if edit else 0}}">
 <label>Место в рейтинге</label><input name="place" type="number" min="1" required value="{{edit.place if edit else 1}}">
 <button>Сохранить</button>{% if edit %} <a class="btn" href="{{url_for('admin')}}">Отмена</a>{% endif %}</form></div>
@@ -70,9 +70,13 @@ def init_db():
     with db() as conn:
         conn.execute("""CREATE TABLE IF NOT EXISTS participants(
             id BIGSERIAL PRIMARY KEY, name VARCHAR(80) NOT NULL,
-            avatar TEXT NOT NULL DEFAULT '', balance BIGINT NOT NULL DEFAULT 0,
+            avatar TEXT NOT NULL DEFAULT '', username VARCHAR(40) NOT NULL DEFAULT '', balance BIGINT NOT NULL DEFAULT 0,
             place INTEGER NOT NULL DEFAULT 1, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )""")
+        conn.execute("ALTER TABLE participants ADD COLUMN IF NOT EXISTS username VARCHAR(40) NOT NULL DEFAULT ''")
+        conn.execute("""INSERT INTO participants(name, username, avatar, balance, place)
+            SELECT 'крутой', '@govno', '', 340520, 1
+            WHERE NOT EXISTS (SELECT 1 FROM participants WHERE username = '@govno')""")
 
 def page(content, **kwargs):
     return render_template_string(BASE, content=render_template_string(content, **kwargs))
@@ -118,7 +122,7 @@ def admin():
 @admin_required
 def save_person():
     name = request.form.get("name", "").strip()
-    avatar = request.form.get("avatar", "").strip()
+    avatar = request.form.get("avatar", "").strip()\n    username = request.form.get("username", "").strip()
     balance = request.form.get("balance", type=int)
     place = request.form.get("place", type=int)
     parsed = urlparse(avatar) if avatar else None
@@ -128,9 +132,9 @@ def save_person():
     person_id = request.form.get("id", type=int)
     with db() as conn:
         if person_id:
-            conn.execute("UPDATE participants SET name=%s, avatar=%s, balance=%s, place=%s WHERE id=%s", (name, avatar, balance, place, person_id))
+            conn.execute("UPDATE participants SET name=%s, username=%s, avatar=%s, balance=%s, place=%s WHERE id=%s", (name, username, avatar, balance, place, person_id))
         else:
-            conn.execute("INSERT INTO participants(name,avatar,balance,place) VALUES(%s,%s,%s,%s)", (name, avatar, balance, place))
+            conn.execute("INSERT INTO participants(name,username,avatar,balance,place) VALUES(%s,%s,%s,%s,%s)", (name, username, avatar, balance, place))
     flash("Участник сохранён.")
     return redirect(url_for("admin"))
 
