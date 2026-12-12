@@ -122,7 +122,8 @@ def admin():
 @admin_required
 def save_person():
     name = request.form.get("name", "").strip()
-    avatar = request.form.get("avatar", "").strip()\n    username = request.form.get("username", "").strip()
+    avatar = request.form.get("avatar", "").strip()
+    username = request.form.get("username", "").strip()
     balance = request.form.get("balance", type=int)
     place = request.form.get("place", type=int)
     parsed = urlparse(avatar) if avatar else None
