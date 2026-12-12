@@ -86,6 +86,14 @@ def init_db():
         conn.execute("""INSERT INTO participants(name, username, avatar, balance, place)
             SELECT 'Nebrat', '@developer', '', 160084, 3
             WHERE NOT EXISTS (SELECT 1 FROM participants WHERE username = '@developer')""")
+        conn.execute("UPDATE participants SET name = 'Кошкомальчик#мур', balance = 86706, place = 4 WHERE username = '@mogged'")
+        conn.execute("""INSERT INTO participants(name, username, avatar, balance, place)
+            SELECT 'Кошкомальчик#мур', '@mogged', '', 86706, 4
+            WHERE NOT EXISTS (SELECT 1 FROM participants WHERE username = '@mogged')""")
+        conn.execute("UPDATE participants SET name = 'kaizen #бог', balance = 86506, place = 5 WHERE username = '@kaizen_tag'")
+        conn.execute("""INSERT INTO participants(name, username, avatar, balance, place)
+            SELECT 'kaizen #бог', '@kaizen_tag', '', 86506, 5
+            WHERE NOT EXISTS (SELECT 1 FROM participants WHERE username = '@kaizen_tag')""")
 
 def page(content, **kwargs):
     return render_template_string(BASE, content=render_template_string(content, **kwargs))
