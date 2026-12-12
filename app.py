@@ -15,11 +15,11 @@ BASE = """
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FORBES KorGram</title><style>
 :root{color-scheme:dark;--bg:#090909;--panel:#151515;--gold:#e8c978;--muted:#a5a5a5}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#252016 0,#090909 45%);color:#f5f2ea;font:16px Inter,system-ui,sans-serif;min-height:100vh}
-.wrap{max-width:900px;margin:auto;padding:28px 18px 60px}.brand{text-align:center;color:var(--gold);font:800 34px Georgia,serif;letter-spacing:5px}.sub{text-align:center;color:var(--muted);font-size:12px;letter-spacing:3px;margin:6px 0 34px}
-h1{font-size:25px;margin:0 0 8px} .muted{color:var(--muted)}.list{display:grid;gap:12px;margin-top:22px}
-.person{display:flex;align-items:center;gap:14px;background:linear-gradient(110deg,#1b1a18,#121212);border:1px solid #393126;border-radius:18px;padding:14px}
-.avatar{width:58px;height:58px;border-radius:50%;object-fit:cover;background:#292929;border:2px solid #9a7a3d}.details{flex:1;min-width:0}.name{font-weight:750;font-size:17px}.username{font-size:12px;color:#aaa;margin-top:3px}.place{font-size:12px;color:var(--gold);margin-top:4px}.person.first-place{border:1px solid #d6ad4f;background:linear-gradient(110deg,#302615,#17130d);box-shadow:0 0 24px #d6ad4f22}.first-place .name{font-size:21px;color:#f5d98b}.first-place .balance{font-size:20px}.balance{font-weight:800;color:var(--gold);white-space:nowrap;font-size:18px}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(rgba(5,8,24,.58),rgba(5,8,24,.78)),url("/static/korgram-bg.jpg") center top / cover fixed no-repeat;color:#f5f2ea;font:16px Inter,system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:720px;margin:auto;padding:22px 14px 60px}.brand{text-align:center;color:var(--gold);font:800 34px Georgia,serif;letter-spacing:5px}.sub{text-align:center;color:var(--muted);font-size:12px;letter-spacing:3px;margin:6px 0 34px}
+h1{font-size:25px;margin:0 0 8px} .muted{color:var(--muted)}.list{display:grid;gap:8px;margin-top:18px}
+.person{display:flex;align-items:center;gap:10px;background:linear-gradient(110deg,#1b1a18,#121212);border:1px solid #393126;border-radius:14px;padding:9px 12px}
+.avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;background:#292929;border:2px solid #9a7a3d}.details{flex:1;min-width:0}.name{font-weight:750;font-size:15px}.username{font-size:12px;color:#aaa;margin-top:3px}.place{font-size:12px;color:var(--gold);margin-top:4px}.person.first-place{border:1px solid #d6ad4f;background:linear-gradient(110deg,#302615,#17130d);box-shadow:0 0 24px #d6ad4f22}.first-place .name{font-size:17px;color:#f5d98b}.first-place .balance{font-size:17px}.balance{font-weight:800;color:var(--gold);white-space:nowrap;font-size:15px}
 .card{background:#151515;border:1px solid #393126;border-radius:18px;padding:20px;margin:18px 0}
 input{width:100%;padding:12px;border:1px solid #51452d;background:#0e0e0e;color:#fff;border-radius:10px;margin:6px 0 14px}label{font-size:13px;color:#c9b989}
 button,.btn{display:inline-block;background:linear-gradient(120deg,#f1d88f,#a47d35);color:#16120a;border:0;border-radius:10px;padding:11px 16px;font-weight:800;text-decoration:none;cursor:pointer}
