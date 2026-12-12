@@ -77,6 +77,7 @@ def init_db():
         conn.execute("""INSERT INTO participants(name, username, avatar, balance, place)
             SELECT 'крутой', '@govno', '', 340520, 1
             WHERE NOT EXISTS (SELECT 1 FROM participants WHERE username = '@govno')""")
+        conn.execute("UPDATE participants SET balance = 395851, place = 1 WHERE username = '@govno'")
 
 def page(content, **kwargs):
     return render_template_string(BASE, content=render_template_string(content, **kwargs))
