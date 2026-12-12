@@ -82,6 +82,10 @@ def init_db():
         conn.execute("""INSERT INTO participants(name, username, avatar, balance, place)
             SELECT 'king #ebin', '@bugatti', '', 376683, 2
             WHERE NOT EXISTS (SELECT 1 FROM participants WHERE username = '@bugatti')""")
+        conn.execute("UPDATE participants SET name = 'Nebrat', balance = 160084, place = 3 WHERE username = '@developer'")
+        conn.execute("""INSERT INTO participants(name, username, avatar, balance, place)
+            SELECT 'Nebrat', '@developer', '', 160084, 3
+            WHERE NOT EXISTS (SELECT 1 FROM participants WHERE username = '@developer')""")
 
 def page(content, **kwargs):
     return render_template_string(BASE, content=render_template_string(content, **kwargs))
